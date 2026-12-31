@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>VersWave — Liquid Glass Music Player PWA</title>
+  <meta name="description" content="Installable local MP3/FLAC/M4A music player PWA with 10-band Web Audio equalizer, live visualizer, synced LRCLIB lyrics, and optional CORS-enabled BitChord addon support." />
+  <meta name="theme-color" content="#080b13" id="meta-theme" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    (() => {
+      try {
+        const t = localStorage.getItem("vw-theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to player</a>
+
+  <div class="topbar-wrap">
+    <header class="topbar" data-mg-group="topbar">
+      <a class="brand" href="./">
+        <img src="assets/icon.svg" width="32" height="32" alt="" />
+        <span>VersWave</span>
+      </a>
+
+      <nav class="mg-nav-track" id="top-tabs" role="tablist" aria-label="Player sections">
+        <div class="mg-nav-pill" id="top-pill" aria-hidden="true"></div>
+        <button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>
+        <button type="button" role="tab" data-tab="eq" aria-selected="false">Equalizer</button>
+        <button type="button" role="tab" data-tab="sources" aria-selected="false">Sources</button>
+        <button type="button" role="tab" data-tab="queue" aria-selected="false">Queue</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="sleep-btn" type="button" aria-label="Sleep timer" title="Sleep timer (Off)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg>
+        </button>
+        <button class="icon-btn" id="theme-btn" type="button" aria-label="Toggle light or dark theme" aria-pressed="true">
+          <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        </button>
+      </div>
+    </header>
+  </div>
+
+  <main id="main" class="shell">
+    <!-- Left Workspace Pane -->
+    <section class="panel" aria-live="polite">
+      <!-- LIBRARY -->
+      <div class="pane active" id="pane-library" role="tabpanel">
+        <div class="panel-head">
+          <div>
+            <h1>Your Music</h1>
+            <p class="panel-sub" id="lib-summary">Drop audio files locally — nothing is ever uploaded.</p>
+          </div>
+          <button class="btn btn-soft" id="sample-btn" type="button" data-mg-press-radius="14">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Demo Loop
+          </button>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <strong style="font-size:15px">Add MP3, FLAC, M4A, WAV, OGG or OPUS</strong>
+          <p>Reads embedded ID3v2 / FLAC tags and cover art directly in your browser.</p>
+          <div class="drop-actions">
+            <button class="btn btn-primary" id="pick-files-btn" type="button" data-mg-press-radius="14">Add Files</button>
+            <button class="btn btn-soft" id="pick-folder-btn" type="button" data-mg-press-radius="14">Add Folder</button>
+          </div>
+          <input id="file-input" type="file" accept="audio/*,.mp3,.flac,.m4a,.wav,.ogg,.opus,.aac" multiple hidden />
+          <input id="folder-input" type="file" accept="audio/*" webkitdirectory multiple hidden />
+        </div>
+
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <label class="sr-only" for="search-input">Search library or connected addons</label>
+          <input id="search-input" type="search" placeholder="Filter library or search addons…" autocomplete="off" />
+        </div>
+
+        <div class="chip-row" role="group" aria-label="Library filters">
+          <button class="chip active" type="button" data-filter="all">All</button>
+          <button class="chip" type="button" data-filter="liked">Liked</button>
+          <button class="chip" type="button" data-filter="local">Local</button>
+          <button class="chip" type="button" data-filter="addon">Addons</button>
+        </div>
+
+        <div class="track-list" id="track-list">
+          <div class="empty-state">No tracks yet. Hit <strong>Demo Loop</strong> to test the equalizer &amp; visualizer instantly, or add your own files.</div>
+        </div>
+      </div>
+
+      <!-- EQUALIZER -->
+      <div class="pane" id="pane-eq" role="tabpanel">
+        <div class="panel-head">
+          <div>
+            <h2>10-Band Equalizer</h2>
+            <p class="panel-sub">Real Web Audio API BiquadFilter chain (local &amp; CORS-allowed audio).</p>
+          </div>
+          <button class="btn btn-soft" id="eq-reset-btn" type="button" data-mg-press-radius="14">Reset</button>
+        </div>
+
+        <div class="chip-row" id="eq-presets" role="group" aria-label="Equalizer presets"></div>
+        <div class="eq-grid" id="eq-grid"></div>
+
+        <div class="preamp-row">
+          <label for="preamp-range" style="font-weight:600;white-space:nowrap">Preamp</label>
+          <input id="preamp-range" type="range" min="-12" max="6" step="0.5" value="0" />
+          <span class="eq-db" id="preamp-val">0 dB</span>
+        </div>
+      </div>
+
+      <!-- SOURCES / ADDONS -->
+      <div class="pane" id="pane-sources" role="tabpanel">
+        <div class="panel-head">
+          <div>
+            <h2>Addon Sources</h2>
+            <p class="panel-sub">Connect any BitChord-compatible addon that enables browser CORS.</p>
+          </div>
+        </div>
+
+        <form class="addon-form" id="addon-form">
+          <label class="sr-only" for="addon-url-input">Addon manifest URL</label>
+          <input id="addon-url-input" type="url" placeholder="https://your-cors-addon.example/manifest.json" required />
+          <button class="btn btn-primary" type="submit" data-mg-press-radius="14">Connect</button>
+        </form>
+        <div class="addon-msg" id="addon-msg" role="status"></div>
+
+        <div class="addon-note">
+          <strong>Privacy &amp; CORS note:</strong> URLs you paste stay strictly inside this browser's <code>localStorage</code> and are never uploaded or stored in GitHub. Static pages can only reach addons that return <code>Access-Control-Allow-Origin</code>; non-CORS addons work inside native apps like <a href="https://github.com/07essi/Vers-Spotify" style="color:var(--accent);text-decoration:underline">Vers-Spotify / BitChord</a>.
+        </div>
+
+        <div id="addon-list" style="margin-top:14px"></div>
+      </div>
+
+      <!-- QUEUE -->
+      <div class="pane" id="pane-queue" role="tabpanel">
+        <div class="panel-head">
+          <div>
+            <h2>Up Next</h2>
+            <p class="panel-sub" id="queue-count">0 tracks in queue</p>
+          </div>
+          <button class="btn btn-soft" id="clear-queue-btn" type="button" data-mg-press-radius="14">Clear</button>
+        </div>
+        <div class="track-list" id="queue-list"></div>
+      </div>
+    </section>
+
+    <!-- Right Stage: Now Playing + Visualizer + Synced Lyrics -->
+    <aside class="panel stage-panel" aria-label="Now playing">
+      <div class="cover-wrap" id="cover-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+      </div>
+
+      <div class="np-info">
+        <div class="np-title" id="np-title">Nothing playing</div>
+        <div class="np-artist" id="np-artist">Add files or start Demo Loop</div>
+        <span class="badge np-codec" id="np-codec">READY</span>
+      </div>
+
+      <div class="viz-wrap">
+        <canvas id="viz-canvas" aria-label="Audio spectrum visualizer"></canvas>
+      </div>
+      <div class="viz-controls">
+        <div class="chip-row" style="margin:0" role="group" aria-label="Visualizer mode">
+          <button class="chip active" type="button" data-viz="bars">Bars</button>
+          <button class="chip" type="button" data-viz="wave">Wave</button>
+          <button class="chip" type="button" data-viz="off">Off</button>
+        </div>
+        <button class="icon-btn" id="like-btn" type="button" aria-label="Like current track" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+      </div>
+
+      <div class="lyrics-box" id="lyrics-box" aria-label="Synced lyrics">
+        <div class="empty-state" style="padding:16px 8px">Synced lyrics via <strong>LRCLIB</strong> appear automatically for matching songs.</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-foot">
+    <span>VersWave · MIT License · Local-first PWA (no tracking, no audio uploaded)</span>
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <a href="https://07essi.github.io/">@07essi</a>
+      <a href="https://github.com/07essi/VersWave">GitHub</a>
+      <a href="https://github.com/Rahkeen/MaterialGlass">MaterialGlass (MIT)</a>
+      <a href="https://lrclib.net/">LRCLIB</a>
+    </div>
+  </footer>
+
+  <!-- Floating Glass Bottom Player Dock -->
+  <div class="player-dock-wrap">
+    <nav class="mobile-dock" id="mobile-tabs" role="tablist" aria-label="Mobile navigation">
+      <button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>
+      <button type="button" role="tab" data-tab="eq" aria-selected="false">EQ</button>
+      <button type="button" role="tab" data-tab="sources" aria-selected="false">Sources</button>
+      <button type="button" role="tab" data-tab="queue" aria-selected="false">Queue</button>
+    </nav>
+
+    <div class="player-dock" role="region" aria-label="Playback controls">
+      <div class="dock-seek">
+        <span id="time-cur">0:00</span>
+        <label class="sr-only" for="seek-bar">Seek position</label>
+        <input id="seek-bar" type="range" min="0" max="100" value="0" step="0.1" />
+        <span id="time-dur">0:00</span>
+      </div>
+
+      <div class="dock-track">
+        <div class="track-art" id="dock-art">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <div class="track-meta">
+          <div class="track-title" id="dock-title">VersWave</div>
+          <div class="track-sub" id="dock-artist">Ready to play</div>
+        </div>
+      </div>
+
+      <div class="dock-controls">
+        <button class="icon-btn" id="shuffle-btn" type="button" aria-label="Shuffle" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        </button>
+        <button class="icon-btn" id="prev-btn" type="button" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button class="play-fab" id="play-btn" type="button" aria-label="Play" data-mg-press-radius="16">
+          <svg id="play-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        </button>
+        <button class="icon-btn" id="next-btn" type="button" aria-label="Next track">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        </button>
+        <button class="icon-btn" id="repeat-btn" type="button" aria-label="Repeat mode: off" data-mode="off">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+      </div>
+
+      <div class="dock-right">
+        <label class="sr-only" for="speed-sel">Playback speed</label>
+        <select id="speed-sel" title="Playback speed">
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+        <button class="icon-btn" id="mute-btn" type="button" aria-label="Mute or unmute">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <label class="sr-only" for="vol-bar">Volume</label>
+        <input id="vol-bar" type="range" min="0" max="1" step="0.02" value="0.9" />
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
+
+  <script src="js/tags.js" defer></script>
+  <script src="js/lyrics.js" defer></script>
+  <script src="js/addon.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="assets/material-glass-ui.js" defer></script>
+</body>
+</html>
